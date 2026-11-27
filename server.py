@@ -3,7 +3,7 @@ import threading
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-from kobra_gcode import remap_gcode_tools
+from kobra_gcode import remap_gcode_text, remap_gcode_tools
 from planner import PrintPlanner
 
 API_KEY = os.getenv("KOBRA_API_KEY", "moj-tajny-kluc-123")
@@ -34,6 +34,12 @@ class GcodeRemapRequest(BaseModel):
     seconds_per_tool_change: int = 55
 
 
+class GcodeTextRemapRequest(BaseModel):
+    gcode_text: str
+    tool_map: dict[str, str]
+    seconds_per_tool_change: int = 55
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "pending_tasks": len(planner.list_pending_tasks())}
@@ -60,6 +66,18 @@ def remap_gcode(
     return remap_gcode_tools(
         input_path=req.input_path,
         output_path=req.output_path,
+        tool_map=req.tool_map,
+        seconds_per_tool_change=req.seconds_per_tool_change,
+    )
+
+
+@app.post("/gcode/remap-text")
+def remap_gcode_from_text(
+    req: GcodeTextRemapRequest, x_api_key: str | None = Header(default=None)
+):
+    verify_key(x_api_key)
+    return remap_gcode_text(
+        gcode_text=req.gcode_text,
         tool_map=req.tool_map,
         seconds_per_tool_change=req.seconds_per_tool_change,
     )
